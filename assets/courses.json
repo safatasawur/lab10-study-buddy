@@ -1,0 +1,7 @@
+[
+  {"code": "COMP205", "title": "Mobile Programming", "time": "Mon 10:00-12:00 (lecture), Wed 10:00-12:00 (lab), Fri 15:00-16:00 (project hour)", "room": "B238 / COMPLAB / F0F14"},
+  {"code": "COMP101", "title": "Introduction to Programming (demo data)", "time": "Tue 09:00-11:00", "room": "A101"},
+  {"code": "COMP112", "title": "Object-Oriented Programming (demo data)", "time": "Thu 13:00-15:00", "room": "A102"},
+  {"code": "MATH201", "title": "Probability and Statistics (demo data)", "time": "Wed 14:00-16:00", "room": "B110"},
+  {"code": "COMP301", "title": "Machine Learning (demo data)", "time": "Fri 10:00-12:00", "room": "B238"}
+]
