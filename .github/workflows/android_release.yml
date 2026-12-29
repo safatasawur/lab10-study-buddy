@@ -1,0 +1,91 @@
+name: Android release APK
+
+# Started by hand: Actions tab > Android release APK > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+
+      - name: Restore private files from GitHub Secrets
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in GOOGLE_SERVICES_JSON FIREBASE_OPTIONS_DART KEYSTORE_BASE64 KEYSTORE_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret $name is missing"
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ] || exit 1
+
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          printf '%s\n' "$FIREBASE_OPTIONS_DART" > lib/firebase_options.dart
+          if ! jq -e 'any(.client[]; .client_info.android_client_info.package_name == "edu.agu.comp205.lab10_study_buddy")' \
+              android/app/google-services.json > /dev/null; then
+            echo "::error::GOOGLE_SERVICES_JSON is not valid, or is for a different app"
+            exit 1
+          fi
+          if ! grep -q 'class DefaultFirebaseOptions' lib/firebase_options.dart \
+              || grep -q 'ci-placeholder' lib/firebase_options.dart; then
+            echo "::error::FIREBASE_OPTIONS_DART must be your real lib/firebase_options.dart"
+            exit 1
+          fi
+
+          password="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          echo "::add-mask::$password"
+          keystore="$RUNNER_TEMP/upload-keystore.p12"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          {
+            echo "storeFile=$keystore"
+            echo "storePassword=$password"
+            echo "keyAlias=upload"
+            echo "keyPassword=$password"
+          } > android/key.properties
+          # Fingerprint of the certificate we expect to find on the APK (public information).
+          STOREPASS="$password" keytool -exportcert -alias upload -keystore "$keystore" \
+            -storepass:env STOREPASS > "$RUNNER_TEMP/cert.der"
+          sha256sum "$RUNNER_TEMP/cert.der" | cut -d' ' -f1 > "$RUNNER_TEMP/expected_cert"
+
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release
+
+      - name: Verify the APK
+        run: bash tool/verify_apk.sh build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/expected_cert"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: study-buddy-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove private files
+        if: always()
+        run: rm -f android/key.properties android/app/google-services.json lib/firebase_options.dart "$RUNNER_TEMP/upload-keystore.p12"
