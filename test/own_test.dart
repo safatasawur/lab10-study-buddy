@@ -1,13 +1,27 @@
-// Your own tests (at least 2, besides the example). They must test real code.
-// Ideas: the offline demo (FakeBackend.demo()) answers with the tool; two messages keep both answers;
-// a Usage event without text; findCourse with lower-case letters and spaces inside the code.
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab10_study_buddy/chat/cost_meter.dart';
+import 'package:lab10_study_buddy/chat/chat_backend.dart';
 
 void main() {
-  test('example: an empty meter costs nothing', () {
-    expect(CostMeter(usdPerMillionInput: 1, usdPerMillionOutput: 1).costUsd, 0);
+  test('empty meter costs nothing', () {
+    final meter = CostMeter(
+      usdPerMillionInput: 1,
+      usdPerMillionOutput: 1,
+    );
+
+    expect(meter.costUsd, 0);
   });
 
-  // TODO: your tests
+  test('add counts input and output tokens and calculates cost', () {
+    final meter = CostMeter(
+      usdPerMillionInput: 2,
+      usdPerMillionOutput: 4,
+    );
+
+    meter.add(const Usage(1000, 500));
+    expect(meter.inputTokens, 1000);
+    expect(meter.outputTokens, 500);
+    expect(meter.costUsd, 0.004);
+  });
 }
